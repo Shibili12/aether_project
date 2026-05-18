@@ -1,0 +1,26 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── World Events (read-only for clients) ──────────────────────────────
+    // Only Cloud Functions / admin SDK may write event documents.
+    // Clients can read to display raid slot counts in real-time.
+    match /events/{eventId} {
+      allow read: if request.auth != null;
+      allow write: if false; // Writes only via server-side transactions
+    }
+
+    // ── Chat Shards ────────────────────────────────────────────────────────
+    // Players may read the last 50 messages and write new ones.
+    // write is scoped to authenticated users only to prevent spam.
+    match /chat_shards/{shardId}/messages/{messageId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 500;
+      allow update, delete: if false;
+    }
+  }
+}
